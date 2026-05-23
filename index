@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image → PPTX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<style>
+  :root {
+    --bg:       #f2efe9;
+    --surface:  #faf8f4;
+    --border:   #ddd9d1;
+    --text:     #2e2c29;
+    --muted:    #7a776f;
+    --accent:   #4a6fa5;
+    --accent-s: #3a5a8a;
+    --radius:   12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 16px 72px;
+  }
+
+  /* Header */
+  header {
+    width: 100%;
+    max-width: 620px;
+    margin-bottom: 32px;
+  }
+  .app-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* Card */
+  .card {
+    width: 100%;
+    max-width: 620px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  /* Divider */
+  .divider { border: none; border-top: 1px solid var(--border); }
+
+  /* Drop zone */
+  .dropzone {
+    padding: 52px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    border: 1.5px dashed var(--border);
+    border-radius: 8px;
+    margin: 20px;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .dropzone:hover,
+  .dropzone.drag-over {
+    border-color: var(--accent);
+    background: rgba(74,111,165,0.04);
+  }
+  .dropzone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .drop-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+  }
+
+  .drop-main {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .drop-sub {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .formats {
+    display: flex;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .formats span {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+  }
+
+  /* Preview */
+  .preview-area { display: none; }
+  .preview-area.visible { display: block; }
+
+  .preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+  }
+  .preview-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .count-badge {
+    display: none;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: rgba(74,111,165,0.1);
+    border-radius: 99px;
+    padding: 1px 9px;
+  }
+  .count-badge.visible { display: inline-block; }
+
+  .btn-reset {
+    font-size: 12px;
+    color: var(--muted);
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: color 0.12s, border-color 0.12s;
+  }
+  .btn-reset:hover { color: var(--text); border-color: var(--muted); }
+
+  .preview-img-wrap {
+    background: var(--bg);
+    padding: 16px 20px;
+  }
+  .preview-img-wrap img {
+    width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    border-radius: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: block;
+  }
+
+  .slide-note {
+    padding: 10px 20px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Options */
+  .options {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .opt-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 10px;
+  }
+
+  .size-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .size-btn {
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 6px;
+    text-align: center;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .size-btn:hover { border-color: var(--accent); }
+  .size-btn.active {
+    border-color: var(--accent);
+    background: rgba(74,111,165,0.06);
+  }
+  .size-btn .sn {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .size-btn .sd {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .filename-field {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+    transition: border-color 0.12s;
+  }
+  .filename-field:focus { border-color: var(--accent); }
+
+  /* Action */
+  .action {
+    padding: 0 20px 20px;
+  }
+  .btn-generate {
+    width: 100%;
+    padding: 13px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.15s;
+    letter-spacing: 0.01em;
+  }
+  .btn-generate:hover:not(:disabled) { background: var(--accent-s); }
+  .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Progress */
+  .progress-wrap {
+    display: none;
+    padding: 0 20px 20px;
+  }
+  .progress-wrap.visible { display: block; }
+  .progress-track {
+    height: 3px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.35s ease;
+  }
+  .progress-text {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 7px;
+    text-align: center;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: var(--text);
+    color: #f2efe9;
+    border-radius: 8px;
+    padding: 11px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: transform 0.25s ease;
+    z-index: 100;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { background: #6b2525; }
+
+  footer {
+    margin-top: 32px;
+    font-size: 11px;
+    color: var(--muted);
+    opacity: 0.6;
+    letter-spacing: 0.04em;
+  }
+
+  @media (max-width: 480px) {
+    body { padding-top: 32px; }
+    .dropzone { padding: 40px 20px; margin: 14px; }
+    .preview-header, .options, .action, .progress-wrap, .slide-note { padding-left: 16px; padding-right: 16px; }
+    .preview-img-wrap { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="app-label">Image → PPTX</p>
+  <h1>画像をPPTXに変換</h1>
+  <p class="subtitle">アップロードするだけ — ブラウザ完結・インストール不要</p>
+</header>
+
+<div class="card">
+
+  <!-- Drop zone -->
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp" multiple>
+    <div class="drop-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <p class="drop-main">ドラッグ＆ドロップ、またはクリックして選択</p>
+    <p class="drop-sub">複数枚同時可（1枚 = 1スライド）</p>
+    <div class="formats">
+      <span>PNG</span><span>JPG</span><span>GIF</span><span>WEBP</span>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-area" id="previewArea">
+
+    <div class="preview-header">
+      <span class="preview-label">
+        プレビュー
+        <span class="count-badge" id="countBadge"></span>
+      </span>
+      <button class="btn-reset" id="resetBtn">やり直す</button>
+    </div>
+
+    <hr class="divider">
+
+    <div class="preview-img-wrap">
+      <img id="previewImg" src="" alt="プレビュー">
+    </div>
+
+    <p class="slide-note" id="slideNote">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      <span id="slideNoteText"></span>
+    </p>
+
+    <hr class="divider">
+
+    <div class="options">
+      <div>
+        <span class="opt-label">スライドサイズ</span>
+        <div class="size-grid">
+          <button class="size-btn active" data-w="10" data-h="5.625" data-layout="LAYOUT_16x9">
+            <span class="sn">16:9</span>
+            <span class="sd">標準ワイド</span>
+          </button>
+          <button class="size-btn" data-w="10" data-h="7.5" data-layout="LAYOUT_4x3">
+            <span class="sn">4:3</span>
+            <span class="sd">標準</span>
+          </button>
+          <button class="size-btn" data-w="13.3" data-h="7.5" data-layout="LAYOUT_WIDE">
+            <span class="sn">WIDE</span>
+            <span class="sd">13.3×7.5"</span>
+          </button>
+        </div>
+      </div>
+      <div>
+        <span class="opt-label">ファイル名</span>
+        <input class="filename-field" id="filenameInput" type="text" value="presentation" placeholder="ファイル名（拡張子不要）">
+      </div>
+    </div>
+
+    <div class="action">
+      <button class="btn-generate" id="generateBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        PPTXを生成してダウンロード
+      </button>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <p class="progress-text" id="progressText">処理中...</p>
+    </div>
+
+  </div>
+</div>
+
+<footer>ブラウザ完結 — 画像データは外部に送信されません</footer>
+
+<div class="toast" id="toast">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+(() => {
+  let files = [];
+  let layout = { w: 10, h: 5.625, name: 'LAYOUT_16x9' };
+
+  const dropzone    = document.getElementById('dropzone');
+  const fileInput   = document.getElementById('fileInput');
+  const previewArea = document.getElementById('previewArea');
+  const previewImg  = document.getElementById('previewImg');
+  const countBadge  = document.getElementById('countBadge');
+  const slideNote   = document.getElementById('slideNoteText');
+  const resetBtn    = document.getElementById('resetBtn');
+  const generateBtn = document.getElementById('generateBtn');
+  const filename    = document.getElementById('filenameInput');
+  const progressWrap= document.getElementById('progressWrap');
+  const progressFill= document.getElementById('progressFill');
+  const progressText= document.getElementById('progressText');
+  const toast       = document.getElementById('toast');
+  const toastMsg    = document.getElementById('toastMsg');
+
+  // Drag & drop
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    load([...e.dataTransfer.files].filter(f => f.type.startsWith('image/')));
+  });
+  fileInput.addEventListener('change', () => load([...fileInput.files]));
+
+  function load(newFiles) {
+    if (!newFiles.length) return;
+    files = newFiles;
+    const reader = new FileReader();
+    reader.onload = e => {
+      previewImg.src = e.target.result;
+      dropzone.style.display = 'none';
+      previewArea.classList.add('visible');
+    };
+    reader.readAsDataURL(files[0]);
+
+    if (files.length > 1) {
+      countBadge.textContent = files.length + '枚';
+      countBadge.classList.add('visible');
+    } else {
+      countBadge.classList.remove('visible');
+    }
+
+    slideNote.textContent = `${files.length}枚の画像 → ${files.length}スライドのPPTXを生成`;
+    filename.value = files.length > 1 ? 'presentation' : files[0].name.replace(/\.[^.]+$/, '');
+  }
+
+  // Size selector
+  document.querySelectorAll('.size-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      layout = { w: +btn.dataset.w, h: +btn.dataset.h, name: btn.dataset.layout };
+    });
+  });
+
+  // Reset
+  resetBtn.addEventListener('click', () => {
+    files = [];
+    fileInput.value = '';
+    previewArea.classList.remove('visible');
+    dropzone.style.display = '';
+    progressWrap.classList.remove('visible');
+    progressFill.style.width = '0%';
+    countBadge.classList.remove('visible');
+  });
+
+  // Helpers
+  function toBase64(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = e => res(e.target.result);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+  function imgSize(url) {
+    return new Promise(res => {
+      const i = new Image();
+      i.onload = () => res({ w: i.naturalWidth, h: i.naturalHeight });
+      i.src = url;
+    });
+  }
+  function setProgress(pct, label) {
+    progressFill.style.width = pct + '%';
+    progressText.textContent = label;
+  }
+
+  let toastTimer;
+  function showToast(msg, err) {
+    clearTimeout(toastTimer);
+    toastMsg.textContent = msg;
+    toast.className = 'toast' + (err ? ' error' : '');
+    requestAnimationFrame(() => toast.classList.add('show'));
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  // Generate
+  generateBtn.addEventListener('click', async () => {
+    if (!files.length) return;
+    generateBtn.disabled = true;
+    progressWrap.classList.add('visible');
+    setProgress(5, '準備中...');
+    try {
+      const pres = new PptxGenJS();
+      pres.layout = layout.name;
+      const sw = layout.w, sh = layout.h;
+
+      for (let i = 0; i < files.length; i++) {
+        setProgress(10 + Math.round(i / files.length * 80), `スライド ${i+1} / ${files.length}`);
+        const data = await toBase64(files[i]);
+        const dim  = await imgSize(data);
+        const ir = dim.w / dim.h, sr = sw / sh;
+        let iw, ih, ix, iy;
+        if (ir > sr) { iw = sw; ih = sw / ir; ix = 0; iy = (sh - ih) / 2; }
+        else         { ih = sh; iw = sh * ir; iy = 0; ix = (sw - iw) / 2; }
+
+        const slide = pres.addSlide();
+        slide.background = { color: 'F8F5EF' };
+        slide.addImage({ data, x: ix, y: iy, w: iw, h: ih });
+      }
+
+      setProgress(92, 'ファイルを書き出し中...');
+      const fname = (filename.value.trim() || 'presentation') + '.pptx';
+      await pres.writeFile({ fileName: fname });
+
+      setProgress(100, '完了');
+      showToast(fname + ' をダウンロードしました');
+      setTimeout(() => { progressWrap.classList.remove('visible'); progressFill.style.width = '0%'; }, 2000);
+    } catch(e) {
+      console.error(e);
+      showToast('エラーが発生しました。もう一度お試しください。', true);
+      progressWrap.classList.remove('visible');
+    } finally {
+      generateBtn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
